@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Live BTC Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            color: #c9d1d9;
+        }
+        .bg-card {
+            background-color: #161b22;
+        }
+        canvas {
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+        }
+        .scrollable-content {
+            overflow-y: auto;
+            max-height: 200px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-card p-6 rounded-3xl shadow-xl w-full max-w-4xl border border-gray-700">
+        <div class="flex items-center justify-between mb-6">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-white leading-tight">Advanced BTC Analysis</h1>
+            <div id="loader" class="animate-spin h-6 w-6 border-4 border-gray-400 border-t-transparent rounded-full hidden"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600">
+                <h2 class="text-lg font-semibold text-gray-400">Current Price</h2>
+                <p id="currentPrice" class="text-4xl sm:text-5xl font-bold mt-2 text-white">$... loading</p>
+                <p id="priceChange" class="text-sm font-medium mt-1 text-gray-400"></p>
+            </div>
+             <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600">
+                <h2 class="text-lg font-semibold text-gray-400">Predicted Price</h2>
+                <p id="predictedPrice" class="text-4xl sm:text-5xl font-bold mt-2 text-white">$... loading</p>
+                <p class="text-sm font-medium mt-1 text-gray-400">Next 5 minutes</p>
+            </div>
+            <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600 col-span-2">
+                <h2 class="text-lg font-semibold text-gray-400">Trading Signal</h2>
+                <p id="signal" class="text-4xl sm:text-5xl font-bold mt-2 text-white">... loading</p>
+                <div class="text-sm text-gray-400 mt-2 italic">
+                    <p>Based on a combination of EMA, RSI, Bollinger Bands, and candlestick patterns.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600 mb-6">
+            <h2 class="text-lg font-semibold text-gray-400 mb-4">Live Chart</h2>
+            <div class="relative">
+                <canvas id="priceChart" class="w-full rounded-lg" height="300"></canvas>
+            </div>
+        </div>
+        
+        <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600 mb-6">
+            <h2 class="text-lg font-semibold text-gray-400 mb-4">Key Indicators</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-2 border-r border-gray-600">
+                    <span class="text-gray-300 block">RSI (14)</span>
+                    <span id="rsiValue" class="text-lg font-semibold text-white">...</span>
+                </div>
+                <div class="p-2 border-r border-gray-600">
+                    <span class="text-gray-300 block">Moving Averages</span>
+                    <span id="emaValues" class="text-lg font-semibold text-white">...</span>
+                </div>
+                <div class="p-2">
+                    <span class="text-gray-300 block">Bollinger Bands</span>
+                    <div class="text-right">
+                        <span id="bbUpper" class="text-sm text-gray-400 block">Upper: ...</span>
+                        <span id="bbLower" class="text-sm text-gray-400 block">Lower: ...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600 mb-6">
+            <h2 class="text-lg font-semibold text-gray-400 mb-4">Analysis & Candlestick Patterns</h2>
+            <div id="summary" class="text-sm text-gray-300 space-y-3 scrollable-content">
+                <p>Waiting for data to perform analysis...</p>
+            </div>
+        </div>
+
+        <!-- New section for Suggested Position -->
+        <div class="bg-[#1e2329] p-5 rounded-xl border border-gray-600">
+            <h2 class="text-lg font-semibold text-gray-400 mb-4">Suggested Position</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="p-2">
+                    <span class="text-gray-300 block">Position</span>
+                    <span id="suggestedPosition" class="text-lg font-semibold text-white">...</span>
+                </div>
+                <div class="p-2">
+                    <span class="text-gray-300 block">Entry Price</span>
+                    <span id="entryPrice" class="text-lg font-semibold text-white">...</span>
+                </div>
+                <div class="p-2">
+                    <span class="text-gray-300 block">Exit/Target Price</span>
+                    <span id="exitPrice" class="text-lg font-semibold text-white">...</span>
+                </div>
+                <div class="p-2">
+                    <span class="text-gray-300 block">Suggested Leverage</span>
+                    <span id="suggestedLeverage" class="text-lg font-semibold text-white">5x</span>
+                </div>
+            </div>
+            <p id="marginNote" class="text-sm mt-4 text-gray-500 italic">
+                Margin is your trading capital, which should be based on your own risk tolerance.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.coinbase.com/v2/prices/BTC-USD/spot';
+        
+        // Configuration for indicators
+        const RSI_PERIOD = 14;
+        const BB_PERIOD = 20;
+        const BB_DEVIATION = 2;
+        const EMA_PERIODS = [20, 50];
+
+        // Data storage
+        let priceHistory = [];
+        let candleData = [];
+        let priceInterval;
+        let chart;
+
+        // DOM elements
+        const currentPriceEl = document.getElementById('currentPrice');
+        const predictedPriceEl = document.getElementById('predictedPrice');
+        const priceChangeEl = document.getElementById('priceChange');
+        const signalEl = document.getElementById('signal');
+        const rsiValueEl = document.getElementById('rsiValue');
+        const emaValuesEl = document.getElementById('emaValues');
+        const bbUpperEl = document.getElementById('bbUpper');
+        const bbLowerEl = document.getElementById('bbLower');
+        const summaryEl = document.getElementById('summary');
+        const loaderEl = document.getElementById('loader');
+        const canvas = document.getElementById('priceChart');
+        const ctx = canvas.getContext('2d');
+        const suggestedPositionEl = document.getElementById('suggestedPosition');
+        const entryPriceEl = document.getElementById('entryPrice');
+        const exitPriceEl = document.getElementById('exitPrice');
+
+        // Function to handle canvas resizing
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = 300;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        /**
+         * Calculates the Exponential Moving Average (EMA).
+         * @param {number[]} data - Array of prices.
+         * @param {number} period - The period for the EMA calculation.
+         * @returns {number|null} The calculated EMA or null if not enough data.
+         */
+        function calculateEMA(data, period) {
+            if (data.length < period) return null;
+            const multiplier = 2 / (period + 1);
+            let ema = data.slice(0, period).reduce((sum, val) => sum + val) / period;
+            for (let i = period; i < data.length; i++) {
+                ema = (data[i] - ema) * multiplier + ema;
+            }
+            return ema;
+        }
+
+        /**
+         * Calculates the Simple Moving Average (SMA) for Bollinger Bands.
+         * @param {number[]} data - Array of prices.
+         * @param {number} period - The period for the SMA.
+         * @returns {number} The calculated SMA.
+         */
+        function calculateSMA(data, period) {
+            const slice = data.slice(-period);
+            return slice.reduce((sum, val) => sum + val, 0) / slice.length;
+        }
+
+        /**
+         * Calculates the standard deviation for Bollinger Bands.
+         * @param {number[]} data - Array of prices.
+         * @returns {number} The standard deviation.
+         */
+        function calculateStandardDeviation(data) {
+            const mean = calculateSMA(data, data.length);
+            const sumOfSquares = data.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0);
+            return Math.sqrt(sumOfSquares / data.length);
+        }
+
+        /**
+         * Calculates Bollinger Bands.
+         * @param {number[]} data - Array of prices.
+         * @param {number} period - The period.
+         * @param {number} deviation - The deviation.
+         * @returns {{upper: number, middle: number, lower: number}|null} The bands.
+         */
+        function calculateBollingerBands(data, period, deviation) {
+            if (data.length < period) return null;
+            const slice = data.slice(-period);
+            const middleBand = calculateSMA(slice, period);
+            const stdDev = calculateStandardDeviation(slice);
+            return {
+                upper: middleBand + (stdDev * deviation),
+                middle: middleBand,
+                lower: middleBand - (stdDev * deviation)
+            };
+        }
+
+        /**
+         * Calculates the Relative Strength Index (RSI).
+         * @param {number[]} data - Array of prices.
+         * @param {number} period - The period.
+         * @returns {number|null} The RSI.
+         */
+        function calculateRSI(data, period) {
+            if (data.length < period + 1) return null;
+            
+            const changes = data.slice(1).map((price, i) => price - data[i]);
+            let gains = changes.map(c => c > 0 ? c : 0);
+            let losses = changes.map(c => c < 0 ? Math.abs(c) : 0);
+            
+            let avgGain = gains.slice(0, period).reduce((a, b) => a + b) / period;
+            let avgLoss = losses.slice(0, period).reduce((a, b) => a + b) / period;
+
+            for (let i = period; i < changes.length; i++) {
+                avgGain = ((avgGain * (period - 1)) + gains[i]) / period;
+                avgLoss = ((avgLoss * (period - 1)) + losses[i]) / period;
+            }
+            
+            const rs = avgLoss === 0 ? Infinity : avgGain / avgLoss;
+            return 100 - (100 / (1 + rs));
+        }
+        
+        /**
+         * Calculates a simple linear regression for price prediction.
+         * @param {number[]} data - Array of prices.
+         * @returns {number|null} The predicted price.
+         */
+        function predictPrice(data) {
+            if (data.length < 5) return null;
+            const x = Array.from({length: data.length}, (_, i) => i);
+            const y = data;
+
+            const n = x.length;
+            const sumX = x.reduce((a, b) => a + b, 0);
+            const sumY = y.reduce((a, b) => a + b, 0);
+            const sumXY = x.reduce((sum, val, i) => sum + (val * y[i]), 0);
+            const sumX2 = x.reduce((sum, val) => sum + (val * val), 0);
+            
+            const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+            const intercept = (sumY / n) - (slope * sumX / n);
+            
+            // Predict the next price point
+            return (slope * n) + intercept;
+        }
+        
+        /**
+         * Calculates Support and Resistance levels based on pivot points.
+         * @param {Object[]} candles - The candlestick data array.
+         * @returns {{support: number, resistance: number}|null} The support and resistance levels.
+         */
+        function calculateSupportResistance(candles) {
+            if (candles.length < 2) return null;
+            
+            const lastCandle = candles[candles.length - 1];
+            const previousHigh = candles[candles.length - 2].high;
+            const previousLow = candles[candles.length - 2].low;
+            
+            const pivot = (lastCandle.high + lastCandle.low + lastCandle.close) / 3;
+            
+            const resistance1 = (2 * pivot) - previousLow;
+            const support1 = (2 * pivot) - previousHigh;
+            
+            return {
+                support: support1,
+                resistance: resistance1
+            };
+        }
+
+
+        /**
+         * Identifies candlestick patterns.
+         * @param {Object[]} candles - The candlestick data array.
+         * @returns {string[]} An array of identified patterns.
+         */
+        function identifyCandlePatterns(candles) {
+            const patterns = [];
+            if (candles.length < 2) return patterns;
+
+            const current = candles[candles.length - 1];
+            const previous = candles[candles.length - 2];
+
+            // Bullish Engulfing
+            if (current.open < current.close && previous.open > previous.close) {
+                if (current.close > previous.open && current.open < previous.close) {
+                    patterns.push("Bullish Engulfing");
+                }
+            }
+
+            // Bearish Engulfing
+            if (current.open > current.close && previous.open < previous.close) {
+                if (current.open > previous.close && current.close < previous.open) {
+                    patterns.push("Bearish Engulfing");
+                }
+            }
+            
+            // Hammer (Simplified)
+            // Long lower shadow, small body near the high.
+            const hammerBody = Math.abs(current.open - current.close);
+            const lowerShadow = Math.min(current.open, current.close) - current.low;
+            if (lowerShadow > hammerBody * 2 && current.high - Math.max(current.open, current.close) < hammerBody) {
+                patterns.push("Hammer");
+            }
+            
+            // Shooting Star (Simplified)
+            // Long upper shadow, small body near the low.
+            const shootingStarBody = Math.abs(current.open - current.close);
+            const upperShadow = current.high - Math.max(current.open, current.close);
+            if (upperShadow > shootingStarBody * 2 && Math.min(current.open, current.close) - current.low < shootingStarBody) {
+                patterns.push("Shooting Star");
+            }
+
+            return patterns;
+        }
+
+        /**
+         * Draws the live price chart on the canvas.
+         * @param {Object[]} candles - Candlestick data.
+         * @param {Object} indicators - Indicator values.
+         */
+        function drawChart(candles, indicators) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const padding = 20;
+            const barWidth = 10;
+            const spacing = 15;
+            const numBars = Math.floor((canvas.width - padding * 2) / (barWidth + spacing));
+            const visibleCandles = candles.slice(-numBars);
+
+            if (visibleCandles.length < 2) return;
+
+            const allValues = visibleCandles.flatMap(c => [c.high, c.low])
+                .concat(indicators.ema20, indicators.ema50, indicators.bollingerBands ? [indicators.bollingerBands.upper, indicators.bollingerBands.lower] : []);
+            
+            const minPrice = Math.min(...allValues) * 0.995;
+            const maxPrice = Math.max(...allValues) * 1.005;
+
+            const priceRange = maxPrice - minPrice;
+            const priceToY = (price) => canvas.height - padding - (price - minPrice) / priceRange * (canvas.height - padding * 2);
+            
+            // Draw Support and Resistance lines
+            if (indicators.supportResistance) {
+                ctx.strokeStyle = '#0284c7'; // Light blue for support
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.setLineDash([5, 3]);
+                ctx.moveTo(0, priceToY(indicators.supportResistance.support));
+                ctx.lineTo(canvas.width, priceToY(indicators.supportResistance.support));
+                ctx.stroke();
+
+                ctx.strokeStyle = '#dc2626'; // Red for resistance
+                ctx.beginPath();
+                ctx.moveTo(0, priceToY(indicators.supportResistance.resistance));
+                ctx.lineTo(canvas.width, priceToY(indicators.supportResistance.resistance));
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset line dash
+            }
+
+
+            // Draw Bollinger Bands
+            if (indicators.bollingerBands) {
+                ctx.strokeStyle = '#4A5568';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let i = 0; i < visibleCandles.length; i++) {
+                    const x = padding + i * (barWidth + spacing);
+                    const y = priceToY(indicators.bollingerBands.upper);
+                    if (i === 0) {
+                        ctx.moveTo(x + barWidth / 2, y);
+                    } else {
+                        ctx.lineTo(x + barWidth / 2, y);
+                    }
+                }
+                ctx.stroke();
+
+                ctx.beginPath();
+                for (let i = 0; i < visibleCandles.length; i++) {
+                    const x = padding + i * (barWidth + spacing);
+                    const y = priceToY(indicators.bollingerBands.lower);
+                    if (i === 0) {
+                        ctx.moveTo(x + barWidth / 2, y);
+                    } else {
+                        ctx.lineTo(x + barWidth / 2, y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            // Draw EMA lines
+            if (indicators.ema20) {
+                ctx.strokeStyle = '#38bdf8'; // Blue for EMA20
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < visibleCandles.length; i++) {
+                    const x = padding + i * (barWidth + spacing);
+                    const y = priceToY(indicators.ema20);
+                    if (i === 0) {
+                        ctx.moveTo(x + barWidth / 2, y);
+                    } else {
+                        ctx.lineTo(x + barWidth / 2, y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            if (indicators.ema50) {
+                ctx.strokeStyle = '#f87171'; // Red for EMA50
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < visibleCandles.length; i++) {
+                    const x = padding + i * (barWidth + spacing);
+                    const y = priceToY(indicators.ema50);
+                    if (i === 0) {
+                        ctx.moveTo(x + barWidth / 2, y);
+                    } else {
+                        ctx.lineTo(x + barWidth / 2, y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            // Draw Candlesticks
+            visibleCandles.forEach((candle, i) => {
+                const x = padding + i * (barWidth + spacing);
+                const yOpen = priceToY(candle.open);
+                const yClose = priceToY(candle.close);
+                const yHigh = priceToY(candle.high);
+                const yLow = priceToY(candle.low);
+                
+                // Set color based on bullish or bearish
+                const color = candle.close >= candle.open ? '#22c55e' : '#ef4444';
+                
+                // Draw wick
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x + barWidth / 2, yHigh);
+                ctx.lineTo(x + barWidth / 2, yLow);
+                ctx.stroke();
+
+                // Draw body
+                ctx.fillStyle = color;
+                ctx.fillRect(x, Math.min(yOpen, yClose), barWidth, Math.abs(yOpen - yClose));
+            });
+            
+            // Draw price labels
+            ctx.fillStyle = '#c9d1d9';
+            ctx.font = '12px Inter';
+            ctx.textAlign = 'left';
+            ctx.fillText(`$${maxPrice.toFixed(2)}`, 5, padding - 5);
+            ctx.fillText(`$${minPrice.toFixed(2)}`, 5, canvas.height - padding + 15);
+        }
+
+        /**
+         * Fetches the latest BTC price and updates the app.
+         */
+        async function fetchPrice() {
+            loaderEl.classList.remove('hidden');
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                const data = await response.json();
+                const priceData = parseFloat(data.data.amount);
+
+                // Update price history for indicators
+                priceHistory.push(priceData);
+                if (priceHistory.length > 200) {
+                    priceHistory.shift();
+                }
+                
+                // For candlestick data, we need OHLC values. We'll simulate this with a 1-minute interval.
+                const now = new Date();
+                const minute = now.getMinutes();
+
+                if (candleData.length === 0 || now.getTime() - candleData[candleData.length - 1].timestamp > 60000) {
+                     // New candle
+                    candleData.push({
+                        timestamp: now.getTime(),
+                        open: priceData,
+                        high: priceData,
+                        low: priceData,
+                        close: priceData
+                    });
+                     if (candleData.length > 100) { // Keep a manageable history
+                        candleData.shift();
+                    }
+                } else {
+                    // Update current candle
+                    const currentCandle = candleData[candleData.length - 1];
+                    currentCandle.high = Math.max(currentCandle.high, priceData);
+                    currentCandle.low = Math.min(currentCandle.low, priceData);
+                    currentCandle.close = priceData;
+                }
+                
+                updateUI();
+            } catch (error) {
+                console.error('Failed to fetch price data:', error);
+                summaryEl.innerHTML = '<p class="text-red-500">Failed to fetch data. Please check your network connection or try again later.</p>';
+            } finally {
+                 loaderEl.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Updates the UI with the latest data and analysis.
+         */
+        function updateUI() {
+            if (priceHistory.length < 50 || candleData.length < 2) { 
+                summaryEl.innerHTML = `<p>Gathering more data for a reliable analysis. Prices collected: ${priceHistory.length}/200. Candles collected: ${candleData.length}/100.</p>`;
+                return;
+            }
+
+            const currentPrice = priceHistory[priceHistory.length - 1];
+            currentPriceEl.textContent = `$${currentPrice.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+
+            // Calculate indicators
+            const rsi = calculateRSI(priceHistory, RSI_PERIOD);
+            const ema20 = calculateEMA(priceHistory, EMA_PERIODS[0]);
+            const ema50 = calculateEMA(priceHistory, EMA_PERIODS[1]);
+            const bollingerBands = calculateBollingerBands(priceHistory, BB_PERIOD, BB_DEVIATION);
+            const candlePatterns = identifyCandlePatterns(candleData);
+            const predictedPrice = predictPrice(priceHistory);
+            const supportResistance = calculateSupportResistance(candleData);
+
+            // Update DOM with indicator values
+            rsiValueEl.textContent = rsi ? rsi.toFixed(2) : '...';
+            emaValuesEl.innerHTML = `<span class="text-xs block text-gray-400">EMA(${EMA_PERIODS[0]}): $${ema20 ? ema20.toFixed(2) : '...'}</span><span class="text-xs block text-gray-400">EMA(${EMA_PERIODS[1]}): $${ema50 ? ema50.toFixed(2) : '...'}</span>`;
+            
+            if (bollingerBands) {
+                 bbUpperEl.textContent = `Upper: $${bollingerBands.upper.toFixed(2)}`;
+                 bbLowerEl.textContent = `Lower: $${bollingerBands.lower.toFixed(2)}`;
+            } else {
+                 bbUpperEl.textContent = `Upper: ...`;
+                 bbLowerEl.textContent = `Lower: ...`;
+            }
+            
+            predictedPriceEl.textContent = `$${predictedPrice ? predictedPrice.toFixed(2) : '...loading'}`;
+
+            // Generate analysis and signal
+            let analysis = [];
+            let signal = 'Hold';
+            let signalColor = 'text-yellow-400';
+
+            // RSI analysis
+            if (rsi > 70) {
+                analysis.push(`<strong>RSI is overbought (${rsi.toFixed(2)}).</strong> This suggests a potential reversal or a temporary pullback is likely.`);
+                signal = 'Sell';
+            } else if (rsi < 30) {
+                analysis.push(`<strong>RSI is oversold (${rsi.toFixed(2)}).</strong> This suggests a potential rebound or a temporary increase is likely.`);
+                signal = 'Buy';
+            } else {
+                analysis.push("<strong>RSI is neutral.</strong> The market is not in an overbought or oversold state.");
+            }
+            
+            // Support and Resistance analysis
+            if (supportResistance) {
+                analysis.push(`<strong>Support & Resistance:</strong> Current Support is at $${supportResistance.support.toFixed(2)} and Resistance is at $${supportResistance.resistance.toFixed(2)}.`);
+            }
+
+            // Moving Average analysis
+            if (ema20 && ema50) {
+                if (ema20 > ema50) {
+                    analysis.push(`<strong>EMA Crossover:</strong> The shorter-term EMA(${EMA_PERIODS[0]}) is above the longer-term EMA(${EMA_PERIODS[1]}), indicating a strong bullish trend.`);
+                    if (signal === 'Buy' || signal === 'Hold') {
+                        signal = 'Buy';
+                    }
+                } else if (ema20 < ema50) {
+                    analysis.push(`<strong>EMA Crossover:</strong> The shorter-term EMA(${EMA_PERIODS[0]}) is below the longer-term EMA(${EMA_PERIODS[1]}), indicating a strong bearish trend.`);
+                    if (signal === 'Sell' || signal === 'Hold') {
+                        signal = 'Sell';
+                    }
+                }
+            }
+
+            // Bollinger Bands analysis
+            if (bollingerBands) {
+                if (currentPrice > bollingerBands.upper) {
+                    analysis.push(`<strong>Bollinger Breakout:</strong> The price is trading above the upper Bollinger Band. This can signal an over-extension and a potential mean reversion.`);
+                    if (signal !== 'Sell') {
+                        signal = 'Hold';
+                    }
+                } else if (currentPrice < bollingerBands.lower) {
+                    analysis.push(`<strong>Bollinger Breakout:</strong> The price is trading below the lower Bollinger Band. This can signal an over-extension and a potential mean reversion.`);
+                    if (signal !== 'Buy') {
+                        signal = 'Hold';
+                    }
+                } else {
+                     analysis.push(`<strong>Bollinger Bands:</strong> The price is within the bands, suggesting a consolidation period.`);
+                }
+            }
+            
+            // Candlestick pattern analysis
+            if (candlePatterns.length > 0) {
+                analysis.push(`<strong>Identified Candlestick Patterns:</strong>`);
+                candlePatterns.forEach(pattern => {
+                    analysis.push(`- **${pattern}**: This is a strong pattern suggesting a potential ${pattern.includes("Bullish") || pattern.includes("Hammer") ? 'upward' : 'downward'} price reversal.`);
+                    if (pattern.includes("Bullish") || pattern.includes("Hammer")) {
+                        signal = 'Buy';
+                    } else if (pattern.includes("Bearish") || pattern.includes("Shooting Star")) {
+                        signal = 'Sell';
+                    }
+                });
+            } else {
+                 analysis.push("No specific candlestick patterns identified in the latest price movement.");
+            }
+            
+            // Final signal and color
+            if (signal === 'Buy') {
+                signalColor = 'text-green-500';
+                analysis.push("<br><strong>Overall Signal: BUY.</strong> The indicators and patterns suggest an opportunity to enter a long position. Wait for confirmation before trading.");
+            } else if (signal === 'Sell') {
+                signalColor = 'text-red-500';
+                analysis.push("<br><strong>Overall Signal: SELL.</strong> The indicators and patterns suggest a potential price drop. Consider exiting a position or opening a short position. Wait for confirmation before trading.");
+            } else {
+                signalColor = 'text-yellow-400';
+                analysis.push("<br><strong>Overall Signal: HOLD.</strong> The market is currently consolidating with no clear direction. It is best to wait for a stronger signal.");
+            }
+
+            signalEl.textContent = signal;
+            signalEl.className = `${signalColor} text-4xl sm:text-5xl font-bold mt-2`;
+            summaryEl.innerHTML = analysis.map(p => `<p>${p}</p>`).join('');
+
+            // Draw the chart with the new data
+            drawChart(candleData, {
+                ema20: ema20,
+                ema50: ema50,
+                bollingerBands: bollingerBands,
+                supportResistance: supportResistance
+            });
+            
+            // Update suggested position details
+            suggestedPositionEl.textContent = signal;
+            entryPriceEl.textContent = `$${currentPrice.toFixed(2)}`;
+            if (supportResistance) {
+                if (signal === 'Buy') {
+                    exitPriceEl.textContent = `$${supportResistance.resistance.toFixed(2)}`;
+                } else if (signal === 'Sell') {
+                    exitPriceEl.textContent = `$${supportResistance.support.toFixed(2)}`;
+                } else {
+                    exitPriceEl.textContent = '...';
+                }
+            } else {
+                exitPriceEl.textContent = '...';
+            }
+        }
+
+        // Initial fetch and then set an interval to fetch every 10 seconds
+        fetchPrice();
+        priceInterval = setInterval(fetchPrice, 10000);
+
+        // Clean up the interval on page unload to prevent memory leaks
+        window.addEventListener('beforeunload', () => {
+            clearInterval(priceInterval);
+        });
+    </script>
+</body>
+</html>
